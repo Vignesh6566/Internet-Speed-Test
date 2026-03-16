@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetPulse Pro — Internet Speed Test</title>
+    <meta name="description" content="Measure your real internet speed — download, upload, ping and jitter — powered by Cloudflare CDN.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- Background glows -->
+<div class="bg-layer">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+    <div class="glow glow-3"></div>
+</div>
+
+<div class="app">
+
+    <!-- Brand -->
+    <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="17" stroke="url(#bGrad)" stroke-width="1.5"/>
+            <polyline points="4,18 10,18 13,9 19,27 23,18 30,18" stroke="url(#bGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <defs><linearGradient id="bGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#4facfe"/>
+                <stop offset="100%" stop-color="#a855f7"/>
+            </linearGradient></defs>
+        </svg>
+        <span class="brand-name">NetPulse</span>
+        <span class="brand-tag">Pro</span>
+    </div>
+
+    <!-- Speed Display -->
+    <div class="speed-display" id="speedDisplay">
+        <svg class="ring-svg" viewBox="0 0 300 300">
+            <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#4facfe"/>
+                    <stop offset="50%" stop-color="#a855f7"/>
+                    <stop offset="100%" stop-color="#f472b6"/>
+                </linearGradient>
+            </defs>
+            <circle class="ring-track" cx="150" cy="150" r="130"/>
+            <circle class="ring-glow" cx="150" cy="150" r="130"
+                    stroke-dasharray="816.8" stroke-dashoffset="816.8" id="ringGlow"/>
+            <circle class="ring-progress" cx="150" cy="150" r="130"
+                    stroke-dasharray="816.8" stroke-dashoffset="816.8" id="ringProgress"/>
+            <circle class="ring-pulse-circle" cx="150" cy="150" r="130"/>
+        </svg>
+        <div class="speed-center">
+            <div class="speed-number" id="speedNum">0</div>
+            <div class="speed-unit" id="speedUnit">Mbps</div>
+            <div class="speed-phase" id="speedPhase">Press GO to start</div>
+        </div>
+    </div>
+
+    <!-- Phase Progress -->
+    <div class="phase-track" id="phaseTrack">
+        <span class="phase-label" id="lblPing">Ping</span>
+        <span class="phase-dot" id="dotPing"></span>
+        <div class="phase-line"><div class="phase-line-fill" id="fillPing"></div></div>
+        <span class="phase-dot" id="dotDl"></span>
+        <span class="phase-label" id="lblDl">Download</span>
+        <div class="phase-line"><div class="phase-line-fill" id="fillDl"></div></div>
+        <span class="phase-dot" id="dotUl"></span>
+        <span class="phase-label" id="lblUl">Upload</span>
+    </div>
+
+    <!-- GO Button -->
+    <button class="go-btn" id="goBtn" onclick="startTest()">
+        <span class="btn-label">GO</span>
+        <div class="spinner-ring"></div>
+    </button>
+
+    <!-- Server Info -->
+    <div class="server-info" id="serverInfo">
+        <span class="server-dot"></span>
+        <span id="serverText">Cloudflare CDN</span>
+    </div>
+
+    <!-- Results Panel (shown after test) -->
+    <div class="results-panel" id="resultsPanel">
+        <!-- Ping & Jitter row -->
+        <div class="result-row-2">
+            <div class="result-card">
+                <div class="result-icon ping-i">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                </div>
+                <div class="result-info">
+                    <div class="result-label">Latency</div>
+                    <div class="result-value"><span id="resPing">--</span><span class="rv-unit">ms</span></div>
+                </div>
+            </div>
+            <div class="result-card">
+                <div class="result-icon jitter-i">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+                </div>
+                <div class="result-info">
+                    <div class="result-label">Jitter</div>
+                    <div class="result-value"><span id="resJitter">--</span><span class="rv-unit">ms</span></div>
+                </div>
+            </div>
+        </div>
+        <!-- Download -->
+        <div class="result-card">
+            <div class="result-icon dl-i">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <div class="result-info">
+                <div class="result-label">Download</div>
+                <div class="result-value"><span id="resDl">--</span><span class="rv-unit">Mbps</span></div>
+            </div>
+        </div>
+        <!-- Upload -->
+        <div class="result-card">
+            <div class="result-icon ul-i">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div class="result-info">
+                <div class="result-label">Upload</div>
+                <div class="result-value"><span id="resUl">--</span><span class="rv-unit">Mbps</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Powered by <a href="https://speed.cloudflare.com" target="_blank" rel="noopener">Cloudflare CDN</a> · All measurements are between your browser and Cloudflare's nearest edge server.
+    </div>
+
+</div>
+
+<script>
+// ===========================================================
+//  NetPulse Pro — Speed Test Engine
+//  Measures REAL internet throughput via Cloudflare CDN
+// ===========================================================
+
+const CFG = Object.freeze({
+    // Cloudflare public speed-test endpoints (CORS-enabled)
+    CDN:            'https://speed.cloudflare.com',
+    DL_ENDPOINT:    '/__down',          // ?bytes=<n>
+    UL_ENDPOINT:    '/__up',
+
+    // Ping
+    PING_ROUNDS:     12,
+    PING_TRIM:       2,                 // trim from each end
+
+    // Download
+    DL_STREAMS:      6,                 // parallel streams
+    DL_CHUNK_BYTES:  25 * 1024 * 1024,  // 25 MB per request
+    DL_DURATION_MS:  10000,             // 10 seconds
+    DL_RAMP_MS:      2000,              // ignore first 2s (TCP slow start)
+
+    // Upload
+    UL_PAYLOAD_MB:   8,
+    UL_STREAMS:      3,
+
+    // UI update rate
+    UPDATE_MS:       150,
+
+    // Gauge max scale
+    GAUGE_MAX:       500,               // Mbps
+});
+
+// ---- Helpers ----
+const $ = id => document.getElementById(id);
+const CIRCUM = 2 * Math.PI * 130;       // ring circumference
+
+let isRunning = false;
+
+// ===========================================================
+//  UI FUNCTIONS
+// ===========================================================
+
+function setRing(ratio) {
+    const offset = CIRCUM - Math.min(ratio, 1) * CIRCUM;
+    $('ringProgress').style.strokeDashoffset = offset;
+    $('ringGlow').style.strokeDashoffset = offset;
+}
+
+function setSpeed(value, unit = 'Mbps') {
+    $('speedNum').textContent = value >= 10 ? Math.round(value) : value.toFixed(1);
+    $('speedUnit').textContent = unit;
+    setRing(value / CFG.GAUGE_MAX);
+}
+
+function setPhase(text) {
+    $('speedPhase').textContent = text;
+}
+
+function markPhase(phase, state) {
+    // phase = 'Ping'|'Dl'|'Ul', state = 'active'|'done'|''
+    const dot = $('dot' + phase);
+    const lbl = $('lbl' + phase);
+    const fill = $('fill' + phase);
+    dot.className = 'phase-dot' + (state ? ' ' + state : '');
+    lbl.className = 'phase-label' + (state ? ' ' + state : '');
+    if (fill) fill.style.width = state === 'done' ? '100%' : '0%';
+}
+
+function resetUI() {
+    setSpeed(0);
+    setPhase('Press GO to start');
+    setRing(0);
+    ['Ping','Dl','Ul'].forEach(p => markPhase(p, ''));
+    $('resultsPanel').classList.remove('visible');
+    $('resPing').textContent = '--';
+    $('resJitter').textContent = '--';
+    $('resDl').textContent = '--';
+    $('resUl').textContent = '--';
+}
+
+function showResults(ping, jitter, dl, ul) {
+    $('resPing').textContent = ping.toFixed(1);
+    $('resJitter').textContent = jitter.toFixed(1);
+    $('resDl').textContent = dl.toFixed(2);
+    $('resUl').textContent = ul.toFixed(2);
+    $('resultsPanel').classList.add('visible');
+}
+
+function setBtnRunning(on) {
+    const btn = $('goBtn');
+    btn.disabled = on;
+    btn.classList.toggle('running', on);
+    $('speedDisplay').classList.toggle('testing', on);
+}
+
+// ===========================================================
+//  PING MEASUREMENT
+// ===========================================================
+async function measurePing(onUpdate) {
+    const url = CFG.CDN + CFG.DL_ENDPOINT + '?bytes=0';
+    const latencies = [];
+
+    for (let i = 0; i < CFG.PING_ROUNDS; i++) {
+        const t0 = performance.now();
+        try {
+            await fetch(url + '&r=' + Math.random(), { cache: 'no-store', mode: 'cors' });
+        } catch { /* ignore single failures */ }
+        const rtt = performance.now() - t0;
+        latencies.push(rtt);
+        if (onUpdate) onUpdate(rtt, i);
+    }
+
+    // Sort and trim outliers
+    latencies.sort((a, b) => a - b);
+    const trimmed = latencies.slice(CFG.PING_TRIM, latencies.length - CFG.PING_TRIM);
+    if (trimmed.length === 0) throw new Error('Ping measurement failed');
+
+    const avg = trimmed.reduce((s, v) => s + v, 0) / trimmed.length;
+
+    // Jitter = standard deviation of trimmed values
+    const jitter = Math.sqrt(
+        trimmed.reduce((s, v) => s + (v - avg) ** 2, 0) / trimmed.length
+    );
+
+    return { ping: avg, jitter };
+}
+
+// ===========================================================
+//  DOWNLOAD MEASUREMENT (Multi-stream)
+// ===========================================================
+async function measureDownload(onProgress) {
+    let totalBytes = 0;
+    let running = true;
+    const startTime = performance.now();
+    const samples = [];            // { time, bytes } for rolling average
+
+    // Progress updater
+    const interval = setInterval(() => {
+        const now = performance.now();
+        const elapsed = (now - startTime) / 1000;
+        if (elapsed > 0) {
+            // Use only data after ramp-up period for accuracy
+            const mbps = elapsed > CFG.DL_RAMP_MS / 1000
+                ? computeRecentSpeed(samples, now, 3000)   // last 3 seconds
+                : (totalBytes * 8) / (elapsed * 1e6);
+            onProgress(mbps, elapsed);
+        }
+    }, CFG.UPDATE_MS);
+
+    // Single download stream coroutine
+    const downloadStream = async () => {
+        while (running) {
+            try {
+                const url = `${CFG.CDN}${CFG.DL_ENDPOINT}?bytes=${CFG.DL_CHUNK_BYTES}&r=${Math.random()}`;
+                const res = await fetch(url, { cache: 'no-store', mode: 'cors' });
+                const reader = res.body.getReader();
+                while (running) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    totalBytes += value.length;
+                    samples.push({ time: performance.now(), bytes: value.length });
+                }
+            } catch {
+                // Retry silently
+                await new Promise(r => setTimeout(r, 200));
+            }
+        }
+    };
+
+    // Launch parallel streams
+    const streams = [];
+    for (let i = 0; i < CFG.DL_STREAMS; i++) {
+        streams.push(downloadStream());
+    }
+
+    // Run for configured duration
+    await new Promise(r => setTimeout(r, CFG.DL_DURATION_MS));
+    running = false;
+    await Promise.allSettled(streams);
+    clearInterval(interval);
+
+    // Final speed = average over last 5 seconds (skip slow start)
+    const finalMbps = computeRecentSpeed(samples, performance.now(), 5000);
+    return finalMbps;
+}
+
+// ===========================================================
+//  UPLOAD MEASUREMENT (Multi-stream)
+// ===========================================================
+async function measureUpload(onProgress) {
+    const payloadBytes = CFG.UL_PAYLOAD_MB * 1024 * 1024;
+    const payload = new ArrayBuffer(payloadBytes);
+    // Fill first 64K with random for realism
+    const view = new Uint8Array(payload, 0, Math.min(payloadBytes, 65536));
+    crypto.getRandomValues(view);
+
+    let totalSent = 0;
+    const startTime = performance.now();
+    const samples = [];
+
+    const interval = setInterval(() => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        if (elapsed > 0) {
+            const mbps = computeRecentSpeed(samples, performance.now(), 3000);
+            onProgress(mbps, elapsed);
+        }
+    }, CFG.UPDATE_MS);
+
+    // Single upload stream
+    const uploadStream = () => new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', CFG.CDN + CFG.UL_ENDPOINT + '?r=' + Math.random(), true);
+        xhr.upload.onprogress = (e) => {
+            if (e.loaded > 0) {
+                const now = performance.now();
+                const delta = e.loaded - totalSent;
+                if (delta > 0) {
+                    samples.push({ time: now, bytes: delta });
+                }
+                totalSent = e.loaded;
+            }
+        };
+        xhr.onload = () => resolve();
+        xhr.onerror = () => reject(new Error('Upload failed'));
+        xhr.send(payload);
+    });
+
+    // Launch parallel upload streams
+    const streams = [];
+    for (let i = 0; i < CFG.UL_STREAMS; i++) {
+        // Stagger starts slightly to avoid burst
+        await new Promise(r => setTimeout(r, i * 100));
+        streams.push(uploadStream().catch(() => {}));
+    }
+    await Promise.allSettled(streams);
+    clearInterval(interval);
+
+    const finalMbps = computeRecentSpeed(samples, performance.now(), 4000);
+    return finalMbps;
+}
+
+// ===========================================================
+//  ROLLING SPEED CALCULATION
+// ===========================================================
+function computeRecentSpeed(samples, now, windowMs) {
+    const cutoff = now - windowMs;
+    const recent = samples.filter(s => s.time >= cutoff);
+    if (recent.length < 2) {
+        // Fallback: use all samples
+        if (samples.length < 2) return 0;
+        const totalBytes = samples.reduce((s, v) => s + v.bytes, 0);
+        const span = (samples[samples.length - 1].time - samples[0].time) / 1000;
+        return span > 0 ? (totalBytes * 8) / (span * 1e6) : 0;
+    }
+    const totalBytes = recent.reduce((s, v) => s + v.bytes, 0);
+    const span = (recent[recent.length - 1].time - recent[0].time) / 1000;
+    return span > 0 ? (totalBytes * 8) / (span * 1e6) : 0;
+}
+
+// ===========================================================
+//  MAIN TEST ORCHESTRATOR
+// ===========================================================
+async function startTest() {
+    if (isRunning) return;
+    isRunning = true;
+    resetUI();
+    setBtnRunning(true);
+
+    try {
+        // ---- PHASE 1: PING ----
+        markPhase('Ping', 'active');
+        setPhase('Measuring latency…');
+
+        const { ping, jitter } = await measurePing((rtt, i) => {
+            setSpeed(rtt, 'ms');
+            setPhase(`Ping ${i + 1}/${CFG.PING_ROUNDS}…`);
+        });
+
+        markPhase('Ping', 'done');
+        setSpeed(ping, 'ms');
+        setPhase(`Ping: ${ping.toFixed(1)} ms | Jitter: ${jitter.toFixed(1)} ms`);
+
+        // Brief pause before download
+        await new Promise(r => setTimeout(r, 600));
+
+        // ---- PHASE 2: DOWNLOAD ----
+        markPhase('Dl', 'active');
+        setPhase('Testing download speed…');
+        setSpeed(0);
+
+        const dlMbps = await measureDownload((mbps, elapsed) => {
+            setSpeed(mbps);
+            setPhase(`Downloading… ${mbps.toFixed(1)} Mbps (${Math.round(elapsed)}s)`);
+        });
+
+        markPhase('Dl', 'done');
+        setSpeed(dlMbps);
+        setPhase(`Download: ${dlMbps.toFixed(2)} Mbps`);
+
+        await new Promise(r => setTimeout(r, 600));
+
+        // ---- PHASE 3: UPLOAD ----
+        markPhase('Ul', 'active');
+        setPhase('Testing upload speed…');
+        setSpeed(0);
+
+        const ulMbps = await measureUpload((mbps, elapsed) => {
+            setSpeed(mbps);
+            setPhase(`Uploading… ${mbps.toFixed(1)} Mbps`);
+        });
+
+        markPhase('Ul', 'done');
+        setSpeed(dlMbps); // Show download as headline
+        setPhase(`✅  Done — ↓ ${dlMbps.toFixed(1)} Mbps  ↑ ${ulMbps.toFixed(1)} Mbps  Ping ${ping.toFixed(0)} ms`);
+
+        showResults(ping, jitter, dlMbps, ulMbps);
+
+    } catch (err) {
+        console.error('Speed test error:', err);
+        setPhase('❌ Error: ' + err.message);
+        setSpeed(0);
+    } finally {
+        isRunning = false;
+        setBtnRunning(false);
+    }
+}
+</script>
+</body>
+</html>
